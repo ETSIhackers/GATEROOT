@@ -271,7 +271,7 @@ void usage()
 int calculate_element_index(int module_id, int submodule_id, int crystal_id, int layer_id, const ScannerGeometry& scannerGeometry)
 {
   //int N_DET = scannerGeometry.n_det;
-  //int N_MOD_xy = scannerGeometry.n_mod_xy;
+  int N_MOD_xy = scannerGeometry.n_mod_xy;
   //int N_MOD_z = scannerGeometry.n_mod_z;
   int N_SMOD_xy = scannerGeometry.n_smod_xy;
   int N_SMOD_z = scannerGeometry.n_smod_z;
@@ -284,10 +284,9 @@ int calculate_element_index(int module_id, int submodule_id, int crystal_id, int
   //            + (Int_t)(crystal_id/N_CRY_xy + (crystal_id%N_CRY_xy)*N_CRY_z)*N_CRY_layers
   //            + (Int_t)(submodule_id/N_SMOD_xy + (submodule_id%N_SMOD_xy)*N_SMOD_z)*N_CRY_layers*N_CRY_xy*N_CRY_z
   //            + (Int_t)(module_id/N_MOD_xy + (module_id%N_MOD_xy)*N_MOD_z)*N_CRY_layers*N_CRY_xy*N_CRY_z*N_SMOD_xy*N_SMOD_z;
-  return (Int_t)((((module_id*N_SMOD_xy*N_SMOD_z)
-                   + submodule_id)*N_CRY_xy*N_CRY_z
-                   + crystal_id) * N_CRY_layers
-                   + layer_id);
+  const int z = ((module_id/N_MOD_xy)*N_SMOD_z + submodule_id/N_SMOD_xy)*N_CRY_z + crystal_id/N_CRY_xy;
+  const int xy = ((module_id%N_MOD_xy)*N_SMOD_xy + submodule_id%N_SMOD_xy)*N_CRY_xy + crystal_id%N_CRY_xy;
+  return (Int_t)((z*N_MOD_xy*N_SMOD_xy*N_CRY_xy + xy)*N_CRY_layers + layer_id);
 }
 
 void calculate_scanner_layer_xyz_coordinates(unsigned int& rsec_z_id, unsigned int& rsec_xy_id,  
@@ -371,10 +370,10 @@ get_detector_module(const ScannerGeometry& scannerGeometry)
   {
     rep_volume.object = get_crystal(scannerGeometry);
     for (int rep_mod_z = 0; rep_mod_z < scannerGeometry.n_mod_z; ++rep_mod_z)
-      for (int rep_mod_xy = 0; rep_mod_xy < scannerGeometry.n_mod_xy; ++rep_mod_xy)
-        for (int rep_smod_z = 0; rep_smod_z < scannerGeometry.n_smod_z; ++rep_smod_z)
-          for (int rep_smod_xy = 0; rep_smod_xy < scannerGeometry.n_smod_xy; ++rep_smod_xy)
-            for (int rep_cry_z = 0; rep_cry_z < scannerGeometry.n_cry_z; ++rep_cry_z)
+      for (int rep_smod_z = 0; rep_smod_z < scannerGeometry.n_smod_z; ++rep_smod_z)
+        for (int rep_cry_z = 0; rep_cry_z < scannerGeometry.n_cry_z; ++rep_cry_z)
+          for (int rep_mod_xy = 0; rep_mod_xy < scannerGeometry.n_mod_xy; ++rep_mod_xy)
+            for (int rep_smod_xy = 0; rep_smod_xy < scannerGeometry.n_smod_xy; ++rep_smod_xy)
               for (int rep_cry_xy = 0; rep_cry_xy < scannerGeometry.n_cry_xy; ++rep_cry_xy)
                   for (int rep_cry_layer = 0; rep_cry_layer < scannerGeometry.n_cry_layers; ++rep_cry_layer)
                     {

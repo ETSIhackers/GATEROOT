@@ -85,10 +85,11 @@ def transform(rows, geometry, categories, offset, start, stop, delayed_ps, xp):
                 bool(xp.any((v < 0) | (v >= n))) for v,n in zip(fields, sizes)):
             raise ValueError('ROOT hierarchy index outside scanner JSON')
         fields[0] = fields[0] % geometry.rsec_xy * geometry.rsec_z + fields[0] // geometry.rsec_xy
-        detector = xp.zeros(len(fields[0]), dtype=xp.int64)
-        for value, size in zip(fields, sizes):
-            detector = detector * size + value
-        ids.append(detector)
+        z = xy = xp.zeros(len(fields[0]), dtype=xp.int64)
+        for value, nxy, nz in zip(fields[1:4], geometry.xy, geometry.z):
+            z = z * nz + value // nxy
+            xy = xy * nxy + value % nxy
+        ids.append((fields[0] * int(np.prod(geometry.z)) + z) * int(np.prod(geometry.xy)) + xy)
     a, b = ids
     clock = values['time1'].astype(xp.float64) * 1000. + offset
     dt = (values['time1'].astype(xp.float64) - values['time2'].astype(xp.float64))*1e12 + delayed_ps
