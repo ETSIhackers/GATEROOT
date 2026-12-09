@@ -72,8 +72,8 @@ class Geometry:
         transforms=[]
         nx=int(np.prod(self.xy))
         nz=int(np.prod(self.z))
-        axes=[range(n) for z,x in zip(self.z,self.xy) for n in (z,x)]
-        for mz,mx,sz,sx,cz,cx in product(*axes):
+        axes=[range(n) for n in self.z+self.xy]
+        for mz,sz,cz,mx,sx,cx in product(*axes):
             x=(mx*self.xy[1]+sx)*self.xy[2]+cx
             z=(mz*self.z[1]+sz)*self.z[2]+cz
             matrix=np.eye(4,dtype=np.float32)[:3]
@@ -107,22 +107,18 @@ class Geometry:
             raise ValueError('ROOT hierarchy index outside scanner JSON')
         # GATE writes rsectorID = axial*n_rsec_xy + angular (angular index fastest), see the README
         fields[0]=fields[0]%self.rsec_xy*self.rsec_z+fields[0]//self.rsec_xy
-        ids=np.zeros(len(fields[0]),dtype=np.int64)
-        for field,size in zip(fields,sizes):
-            ids=ids*size+field
-        return ids
+        z=xy=np.zeros(len(fields[0]),dtype=np.int64)
+        for field,nxy,nz in zip(fields[1:4],self.xy,self.z):
+            z=z*nz+field//nxy
+            xy=xy*nxy+field%nxy
+        return (fields[0]*int(np.prod(self.z))+z)*int(np.prod(self.xy))+xy
 
     def castor_to_petsird(self):
-        """Map CASToR ring-major IDs to the same GATE copy order used by events."""
+        """Map CASToR ring-major IDs to the same detector order used by events."""
         ring,position=np.divmod(np.arange(self.detectors),self.settings['n_det'])
         axial,ring=np.divmod(ring,int(np.prod(self.z)))
         sector,position=np.divmod(position,int(np.prod(self.xy)))
-        ids=sector*self.rsec_z+axial
-        for ix,iz in zip(range(len(self.xy)),range(len(self.z))):
-            x=(position//int(np.prod(self.xy[ix+1:])))%self.xy[ix]
-            z=(ring//int(np.prod(self.z[iz+1:])))%self.z[iz]
-            ids=ids*(self.xy[ix]*self.z[iz])+z*self.xy[ix]+x
-        return ids
+        return ((sector*self.rsec_z+axial)*int(np.prod(self.z))+ring)*int(np.prod(self.xy))+position
 
     def sgids(self, high, low):
         """SGIDs of module pairs (high >= low), as in the C++ converter: rotational symmetry only,
